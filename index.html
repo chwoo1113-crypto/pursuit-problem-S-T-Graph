@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Relative Speed S-T Graph</title>
+<style>
+:root{--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#dbe7f5;--accent:#2563eb;--accent2:#16a34a;--warm:#f59e0b}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,"Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:linear-gradient(180deg,#eef6ff 0%,#f9fbfe 100%)}
+.wrap{max-width:1160px;margin:0 auto;padding:24px 18px 40px}
+header,.panel{background:var(--card);border:1px solid var(--line);border-radius:20px}
+header{padding:22px 24px;box-shadow:0 10px 30px rgba(37,99,235,.08);margin-bottom:20px}
+.panel{padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.05);margin-bottom:18px}
+h1{margin:0 0 8px;font-size:28px}
+h2.subtitle{margin:0;font-size:22px;color:var(--accent)}
+.subcn{margin-top:4px;font-size:22px;color:var(--accent2);font-weight:700}
+.note{margin-top:10px;color:var(--muted);line-height:1.8}
+.problem-title{font-size:24px;font-weight:800;margin:4px 0 8px}
+.bilingual{line-height:1.7;font-size:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.card{border:1px solid var(--line);border-radius:18px;padding:14px;background:#fcfeff}
+.card-title{font-size:18px;font-weight:800;margin:0 0 10px}
+canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:14px;background:#fff}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+button.ctrl{border:none;border-radius:10px;padding:10px 14px;cursor:pointer;background:var(--accent);color:#fff;font-weight:700}
+button.ctrl.secondary{background:#64748b}
+button.ctrl.warn{background:var(--warm);color:#111827}
+.status{margin-top:10px;color:var(--muted);line-height:1.6}
+.formula{background:#f7faff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;line-height:1.9}
+.formula strong{color:#1d4ed8}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--muted)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin-right:6px}
+@media (max-width: 950px){.grid{grid-template-columns:1fr}h1{font-size:24px}h2.subtitle,.subcn{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Primary_Mathematics_P5GH_Mr. Rick_20260421</h1>
+<h2 class="subtitle">pursuit problem + S-T Graph</h2>
+<div class="subcn">追及問題 + 距離-時間 圖</div>
+</header>
+
+<section class="panel">
+<div class="problem-title">1. A pursuit B and run in the same direction | A 追 B 相同方向</div>
+<div class="bilingual"><strong>EN:</strong> A runs at 5 m/s. After A runs 60 meters, B starts from the starting point and runs at 10 m/s.<br><strong>中:</strong> A以每秒5米前進。A前進60米後，B從起點以每秒10米出發追趕。</div>
+
+<div class="grid">
+  <div class="card">
+    <div class="card-title">Story Animation | 情境動畫</div>
+    <canvas id="storyCanvas" width="720" height="320"></canvas>
+    <div class="controls">
+      <button class="ctrl" onclick="playAll()">Play 播放</button>
+      <button class="ctrl secondary" onclick="pauseAll()">Pause 暫停</button>
+      <button class="ctrl warn" onclick="resetAll()">Reset 重設</button>
+    </div>
+    <div class="status" id="storyStatus"></div>
+    <div class="legend">
+      <span><span class="dot" style="background:#2563eb"></span>A / A 同學</span>
+      <span><span class="dot" style="background:#16a34a"></span>B / B 同學</span>
+      <span><span class="dot" style="background:#ef4444"></span>Catch-up point / 追上位置</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">S-T Graph | S-T 圖</div>
+    <canvas id="graphCanvas" width="820" height="420"></canvas>
+    <div class="status" id="graphStatus"></div>
+    <div class="legend">
+      <span><span class="dot" style="background:#2563eb"></span>A line / A 的線</span>
+      <span><span class="dot" style="background:#16a34a"></span>B line / B 的線</span>
+      <span><span class="dot" style="background:#ef4444"></span>Catch-up point / 追上點</span>
+    </div>
+  </div>
+</div>
+
+</div>
+</section>
+</div>
+
+<script>
+const state = { duration: 18, elapsed: 0, running: false, raf: null, startTs: null };
+
+function drawRunner(ctx,x,y,color,label){
+  ctx.fillStyle=color;
+  ctx.beginPath(); ctx.arc(x,y-32,14,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=color; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(x,y-18); ctx.lineTo(x,y+12); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x,y-8); ctx.lineTo(x-16,y+6); ctx.moveTo(x,y-8); ctx.lineTo(x+16,y+2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x,y+12); ctx.lineTo(x-14,y+34); ctx.moveTo(x,y+12); ctx.lineTo(x+16,y+30); ctx.stroke();
+  ctx.fillStyle='#111827'; ctx.font='bold 18px Arial'; ctx.fillText(label,x-6,y-48);
+}
+function drawLabel(ctx,txt,x,y){
+  ctx.font='14px Arial';
+  const m=ctx.measureText(txt).width;
+  ctx.fillStyle='rgba(255,255,255,.94)';
+  ctx.fillRect(x-8,y-16,m+16,24);
+  ctx.strokeStyle='#d1d5db';
+  ctx.strokeRect(x-8,y-16,m+16,24);
+  ctx.fillStyle='#111827';
+  ctx.fillText(txt,x,y);
+}
+function drawBurst(ctx,x,y){
+  ctx.strokeStyle='#ef4444'; ctx.lineWidth=3;
+  for(let i=0;i<8;i++){
+    const ang=i*Math.PI/4;
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(ang)*22,y+Math.sin(ang)*22); ctx.stroke();
+  }
+  ctx.fillStyle='#fef2f2';
+  ctx.beginPath(); ctx.arc(x,y,12,0,Math.PI*2); ctx.fill();
+}
+function drawStory(simTime){
+  const canvas=document.getElementById('storyCanvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height,left=70,right=W-70,y=H-92;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#dff4ff'; ctx.fillRect(0,0,W,H*0.55);
+  ctx.fillStyle='#eef8ec'; ctx.fillRect(0,H*0.55,W,H*0.45);
+  ctx.fillStyle='#7dd3fc'; ctx.beginPath(); ctx.arc(80,60,28,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(70,55,16,0,Math.PI*2); ctx.arc(92,55,14,0,Math.PI*2); ctx.arc(108,58,12,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#334155'; ctx.font='bold 20px Arial'; ctx.fillText('Pursuit problem | 追及問題',18,24);
+  ctx.strokeStyle='#64748b'; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(left,y+16); ctx.lineTo(right,y+16); ctx.stroke();
+  for(let i=0;i<=6;i++){const x=left+(right-left)*(i/6); ctx.strokeStyle='#94a3b8'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,y+8); ctx.lineTo(x,y+24); ctx.stroke();}
+  ctx.fillStyle='#111827'; ctx.font='bold 15px Arial'; ctx.fillText('Start 起點',left-16,y+48); ctx.fillText('120 m',right-10,y+48);
+
+  const aDist=Math.min(120,5*simTime);
+  const bDist=simTime<=12?0:Math.min(120,10*(simTime-12));
+  const aX=left+(right-left)*(aDist/120);
+  const bX=left+(right-left)*(bDist/120);
+
+  if(simTime<12){ drawLabel(ctx,'B has not started yet | B 尚未出發',W/2-95,y-58); }
+  else{
+    const gap=Math.max(0,aDist-bDist);
+    if(gap>0){
+      ctx.strokeStyle='#ef4444'; ctx.lineWidth=3; ctx.setLineDash([8,6]);
+      ctx.beginPath(); ctx.moveTo(bX,y-46); ctx.lineTo(aX,y-46); ctx.stroke(); ctx.setLineDash([]);
+      drawLabel(ctx,`Gap 距離差: ${gap.toFixed(0)} m`,W/2-70,y-58);
+    } else {
+      drawBurst(ctx,aX,y-28);
+      drawLabel(ctx,'B catches A! B 追上 A！',W/2-72,y-58);
+    }
+  }
+  drawRunner(ctx,aX,y,'#2563eb','A');
+  drawRunner(ctx,bX,y,'#16a34a','B');
+  drawLabel(ctx,`Time 時間: ${simTime.toFixed(1)} s / 24 s`,18,26);
+  drawLabel(ctx, simTime<12 ? `A head start 領先距離形成中: ${aDist.toFixed(0)} m` : 'Relative speed 相對速度: 10 - 5 = 5 m/s', 18, 50);
+
+  const storyStatus=document.getElementById('storyStatus');
+  if(simTime<12){
+    storyStatus.innerHTML=`A is building a head start. A 正在建立領先距離：<strong>${aDist.toFixed(0)} m</strong>。`;
+  } else {
+    const gap=Math.max(0,aDist-bDist);
+    storyStatus.innerHTML = gap>0
+      ? `The gap is shrinking by <strong>5 m</strong> each second. Current gap 目前距離差: <strong>${gap.toFixed(0)} m</strong>.`
+      : `<strong>B catches A.</strong> Because they run in the same direction, the speeds are subtracted. 因為同向而行，所以速度相減。`;
+  }
+}
+function drawGraph(simTime){
+  const canvas=document.getElementById('graphCanvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+
+  const margin={left:130,right:28,top:24,bottom:58};
+  const x0=margin.left, y0=H-margin.bottom, xMax=W-margin.right, yMax=margin.top;
+  const graphW=xMax-x0, graphH=y0-yMax;
+  const maxT=24, maxS=120;
+
+  function mapX(t){ return x0 + (t/maxT)*graphW; }
+  function mapY(s){ return y0 - (s/maxS)*graphH; }
+
+  // Grid
+  ctx.strokeStyle='#e5eef9'; ctx.lineWidth=1;
+  for(let t=0;t<=24;t+=4){
+    const x=mapX(t);
+    ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x,yMax); ctx.stroke();
+  }
+  for(let s=0;s<=120;s+=20){
+    const y=mapY(s);
+    ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(xMax,y); ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle='#334155'; ctx.lineWidth=2.5;
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(xMax+8,y0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0,yMax-8); ctx.stroke();
+
+  // Arrowheads
+  ctx.beginPath(); ctx.moveTo(xMax+8,y0); ctx.lineTo(xMax-3,y0-5); ctx.lineTo(xMax-3,y0+5); ctx.closePath(); ctx.fillStyle='#334155'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x0,yMax-8); ctx.lineTo(x0-5,yMax+3); ctx.lineTo(x0+5,yMax+3); ctx.closePath(); ctx.fill();
+
+  // Labels
+  ctx.fillStyle='#111827'; ctx.font='bold 16px Arial';
+  ctx.fillText('Time 時間 (s)', xMax-80, y0+36);
+  ctx.save();
+  ctx.translate(56, yMax+90);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('Distance 路程 (m)', 0, 0);
+  ctx.restore();
+
+  ctx.font='14px Arial';
+  for(let t=0;t<=24;t+=4){
+    const x=mapX(t);
+    ctx.fillText(String(t), x-6, y0+20);
+  }
+  for(let s=0;s<=120;s+=20){
+    const y=mapY(s);
+    ctx.fillText(String(s), x0-34, y+5);
+  }
+
+  // A full line
+  ctx.strokeStyle='#2563eb'; ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(0));
+  ctx.lineTo(mapX(Math.min(simTime,24)), mapY(Math.min(5*simTime,120)));
+  ctx.stroke();
+
+  // B line starts at (12,0)
+  ctx.strokeStyle='#16a34a'; ctx.lineWidth=3;
+  if(simTime > 12){
+    ctx.beginPath();
+    ctx.moveTo(mapX(12), mapY(0));
+    const t2=Math.min(simTime,24);
+    ctx.lineTo(mapX(t2), mapY(Math.min(10*(t2-12),120)));
+    ctx.stroke();
+  }
+
+  // Key points
+  drawPoint(ctx, mapX(0), mapY(0), '#2563eb');
+  labelPoint(ctx, '(0, 0)', mapX(0)+8, mapY(0)-8);
+
+  drawPoint(ctx, mapX(12), mapY(60), '#2563eb');
+  labelPoint(ctx, '(12, 60)', mapX(12)+8, mapY(60)-10);
+
+  drawPoint(ctx, mapX(12), mapY(0), '#16a34a');
+  labelPoint(ctx, '(12, 0)', mapX(12)+8, mapY(0)-10);
+
+  if(simTime >= 24){
+    drawPoint(ctx, mapX(24), mapY(120), '#ef4444');
+    labelPoint(ctx, '(24, 120)', mapX(24)-72, mapY(120)-12);
+  } else {
+    const tNow=Math.min(simTime,24);
+    if(tNow>12){
+      drawPoint(ctx, mapX(tNow), mapY(10*(tNow-12)), '#16a34a');
+    }
+    drawPoint(ctx, mapX(tNow), mapY(Math.min(5*tNow,120)), '#2563eb');
+  }
+
+  // Highlight vertical at t=12 and t=24
+  ctx.setLineDash([6,6]); ctx.strokeStyle='#94a3b8';
+  [12,24].forEach(t=>{
+    const x=mapX(t);
+    ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x,yMax); ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  const graphStatus=document.getElementById('graphStatus');
+  if(simTime < 12){
+    graphStatus.innerHTML = `On the S-T graph, only A is moving before <strong>t = 12 s</strong>. 在 <strong>12 秒</strong> 前，只有 A 的線在上升。`;
+  } else if (simTime < 24){
+    graphStatus.innerHTML = `At <strong>t = 12 s</strong>, B starts from <strong>(12, 0)</strong>. After that, B's line is steeper because B is faster. 在 <strong>12 秒</strong> 時，B 從 <strong>(12, 0)</strong> 開始；之後 B 的線更斜，因為 B 更快。`;
+  } else {
+    graphStatus.innerHTML = ``;
+  }
+}
+function drawPoint(ctx,x,y,color){
+  ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fill();
+}
+function labelPoint(ctx,txt,x,y){
+  ctx.font='13px Arial';
+  const m=ctx.measureText(txt).width;
+  ctx.fillStyle='rgba(255,255,255,.95)';
+  ctx.fillRect(x-6,y-14,m+12,20);
+  ctx.strokeStyle='#d1d5db';
+  ctx.strokeRect(x-6,y-14,m+12,20);
+  ctx.fillStyle='#111827';
+  ctx.fillText(txt,x,y);
+}
+function render(){
+  const simTime = Math.min(24, state.elapsed * (24/state.duration));
+  drawStory(simTime);
+  drawGraph(simTime);
+}
+function animate(ts){
+  if(!state.running) return;
+  if(state.startTs===null) state.startTs = ts - state.elapsed*1000;
+  state.elapsed = (ts-state.startTs)/1000;
+  if(state.elapsed >= state.duration){
+    state.elapsed = state.duration;
+    state.running = false;
+  }
+  render();
+  if(state.running) state.raf = requestAnimationFrame(animate);
+}
+function playAll(){
+  if(state.running) return;
+  state.running = true;
+  state.startTs = null;
+  state.raf = requestAnimationFrame(animate);
+}
+function pauseAll(){
+  state.running = false;
+  if(state.raf) cancelAnimationFrame(state.raf);
+}
+function resetAll(){
+  pauseAll();
+  state.elapsed = 0;
+  render();
+}
+render();
+</script>
+</body>
+</html>
